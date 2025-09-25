@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JS Palindrome Playground</title>
+  <style>
+    :root{ --bg:#0f172a; --card:#0b1220; --muted:#9aa6c1; --accent:#7c3aed; --good:#10b981; --bad:#ef4444; }
+    body{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg,#020617 0%, #071130 100%); font-family:Inter, system-ui, Arial; color:#e6eef8; padding:24px; }
+    .card{ width:100%; max-width:760px; background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01)); border-radius:12px; padding:22px; box-shadow:0 8px 30px rgba(2,6,23,0.6); }
+    h1{ margin:0 0 8px 0; font-size:20px; letter-spacing:-0.2px; }
+    p{ margin:0 0 18px 0; color:var(--muted); font-size:13px; }
+    .row{ display:flex; gap:10px; align-items:center; margin-bottom:12px; }
+    input[type="text"]{ flex:1; padding:12px 14px; border-radius:8px; border:1px solid rgba(255,255,255,0.04); background:transparent; color:inherit; outline:none; font-size:14px; }
+    button{ background:var(--accent); border:none; color:white; padding:10px 14px; border-radius:8px; cursor:pointer; font-weight:600; }
+    .small{ font-size:13px; color:var(--muted); }
+    .result{ margin-top:14px; padding:14px; border-radius:10px; background:rgba(255,255,255,0.02); display:flex; gap:12px; align-items:center; }
+    .pill{ padding:6px 10px; border-radius:999px; font-weight:600; font-size:13px; }
+    .good{ background:rgba(16,185,129,0.12); color:var(--good); }
+    .bad{ background:rgba(239,68,68,0.08); color:var(--bad); }
+    pre{ overflow:auto; background:rgba(255,255,255,0.01); padding:12px; border-radius:8px; font-size:13px; color:var(--muted); }
+    .highlight{ background:linear-gradient(90deg, rgba(124,58,237,0.14), rgba(124,58,237,0.06)); padding:2px 6px; border-radius:6px; color:var(--accent); font-weight:700; }
+    footer{ margin-top:14px; color:var(--muted); font-size:12px; }
+    @media (max-width:520px){ .row{ flex-direction:column; align-items:stretch } button{ width:100% } }
+  </style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>JS Palindrome Playground</h1>
+    <p>Type anything — phrases, numbers, or sentences. Toggle options and hit <strong>Check</strong>.</p>
+
+    <div class="row">
+      <input id="textInput" type="text" placeholder="e.g. Race car, 12321, level, A man, a plan, a canal: Panama" />
+      <button id="checkBtn">Check</button>
+    </div>
+
+    <div class="row" style="align-items:center;">
+      <label class="small"><input id="ignoreNonAlpha" type="checkbox" checked /> Ignore non-alphanumeric</label>
+      <label class="small" style="margin-left:8px;"><input id="ignoreCase" type="checkbox" checked /> Case-insensitive</label>
+      <button id="reverseBtn" style="margin-left:auto;background:transparent;border:1px solid rgba(255,255,255,0.04);">Reverse</button>
+    </div>
+
+    <div id="output" class="result" aria-live="polite">
+      <div id="statusPill" class="pill small">Waiting for input…</div>
+      <div id="reversedText" class="small" style="opacity:0.9"></div>
+    </div>
+
+    <div id="longestWrap" style="margin-top:12px;">
+      <div class="small">Longest palindrome substring:</div>
+      <pre id="longestResult">—</pre>
+    </div>
+
+    <footer>Built with plain JavaScript • Highlights the longest palindromic substring inside the original text.</footer>
+  </div>
+
+  <script>
+    // Helper: sanitize according to options
+    function sanitize(s, ignoreNonAlpha, ignoreCase){
+      if (!s) return "";
+      let out = s;
+      if (ignoreNonAlpha) out = out.replace(/[^0-9a-zA-Z]/g, "");
+      return ignoreCase ? out.toLowerCase() : out;
+    }
+
+    // Check palindrome
+    function isPalindrome(s, ignoreNonAlpha=true, ignoreCase=true){
+      const t = sanitize(s, ignoreNonAlpha, ignoreCase);
+      let i = 0, j = t.length-1;
+      while(i < j){
+        if (t[i] !== t[j]) return false;
+        i++; j--;
+      }
+      return true;
+    }
+
+    // Reverse preserving original chars
+    function reverseString(s){
+      return s.split("").reverse().join("");
+    }
+
+    // Longest palindromic substring (center expansion) - returns {pal, startIndex, endIndex}
+    function longestPalSubstr(s){
+      if (!s) return {pal:"", start:0, end:0};
+      let best = {len:0, start:0, end:0};
+      for(let center=0; center<s.length; center++){
+        // odd length
+        let l=center, r=center;
+        while(l>=0 && r<s.length && s[l]===s[r]){ if ((r-l+1) > best.len) best = {len:r-l+1, start:l, end:r}; l--; r++; }
+        // even length
+        l=center; r=center+1;
+        while(l>=0 && r<s.length && s[l]===s[r]){ if ((r-l+1) > best.len) best = {len:r-l+1, start:l, end:r}; l--; r++; }
+      }
+      return { pal: s.slice(best.start, best.end+1), start:best.start, end:best.end };
+    }
+
+    // UI wiring
+    const input = document.getElementById("textInput");
+    const checkBtn = document.getElementById("checkBtn");
+    const reverseBtn = document.getElementById("reverseBtn");
+    const ignoreNon = document.getElementById("ignoreNonAlpha");
+    const ignoreCase = document.getElementById("ignoreCase");
+    const statusPill = document.getElementById("statusPill");
+    const reversedText = document.getElementById("reversedText");
+    const longestResult = document.getElementById("longestResult");
+
+    function updateUI(){
+      const s = input.value;
+      const igNon = ignoreNon.checked;
+      const igCase = ignoreCase.checked;
+
+      if (!s.trim()){
+        statusPill.textContent = "Waiting for input…";
+        statusPill.className = "pill small";
+        reversedText.textContent = "";
+        longestResult.textContent = "—";
+        return;
+      }
+
+      const pal = isPalindrome(s, igNon, igCase);
+      statusPill.textContent = pal ? "Palindrome ✓" : "Not a palindrome ✗";
+      statusPill.className = "pill small " + (pal ? "good" : "bad");
+
+      reversedText.textContent = "Reversed: " + reverseString(s);
+
+      // Show longest pal substring highlighted inside original text
+      const longest = longestPalSubstr(s);
+      if (!longest.pal) {
+        longestResult.textContent = "—";
+      } else {
+        // highlight the substring visually
+        const before = s.slice(0,longest.start);
+        const mid = s.slice(longest.start, longest.end+1);
+        const after = s.slice(longest.end+1);
+        // present with simple markup
+        longestResult.innerHTML = "";
+        const spanBefore = document.createElement("span"); spanBefore.textContent = before;
+        const spanMid = document.createElement("span"); spanMid.className = "highlight"; spanMid.textContent = mid;
+        const spanAfter = document.createElement("span"); spanAfter.textContent = after;
+        longestResult.appendChild(spanBefore);
+        longestResult.appendChild(spanMid);
+        longestResult.appendChild(spanAfter);
+      }
+    }
+
+    checkBtn.addEventListener("click", updateUI);
+    reverseBtn.addEventListener("click", () => {
+      const r = reverseString(input.value);
+      reversedText.textContent = "Reversed: " + r;
+    });
+
+    // live update while typing (non-blocking)
+    input.addEventListener("input", () => {
+      try{ updateUI(); } catch(e){ console.error(e); }
+    });
+
+    // init
+    updateUI();
+  </script>
+</body>
+</html>
